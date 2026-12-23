@@ -115,7 +115,7 @@ const gbp=n=>'£'+n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFract
 const money=p=>p&&p.market>0?gbp(p.market):'Price unavailable';
 const num=x=>Number.isFinite(x)?x:null;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),4000)};
-const S={owned:{},hist:{},sets:[],setCards:{},setMeta:{},busy:{},srSets:[],lib:{},fx:{},view:'dash',setId:null,filter:'all',sr:[],loading:false};
+const S={owned:{},hist:{},sets:[],setCards:{},setMeta:{},busy:{},srSets:[],lib:{},fx:{},piMatches:{},piPrices:{},piSearching:false,view:'dash',setId:null,filter:'all',sr:[],loading:false};
 const cloud=true;
 let db,auth,appStarted=false;
 
@@ -156,6 +156,58 @@ window.imgErr=el=>{if(!el.dataset.t&&/\.webp$/.test(el.src)){el.dataset.t=1;el.s
 const pc=x=>x==null?'—':(x>0?'+':'')+x.toFixed(1)+'%';
 /* A card can have several printings. "vs" keeps each printing's price; the chosen one fills market/low/trends. */
 const useVar=(p,n)=>{const v=p?.vs?.find(x=>x.n===n)||p?.vs?.[0];return v?{...p,...v,var:v.n}:p};
+const PI_API='https://wandering-disk-c46fbinder-price-api.renierwepener.workers.dev';
+function piMoney(usd){return Number.isFinite(Number(usd))&&S.fx.USD?gbp(Number(usd)*S.fx.USD):'—'}
+async function piRequest(path){
+  const user=auth.currentUser;if(!user)throw new Error('Please sign in again.');
+  const token=await user.getIdToken();
+  const r=await fetch(PI_API+path,{headers:{Authorization:`Bearer ${token}`}});
+  const data=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(data.error||data.message||`PokeInvest request failed (${r.status})`);
+  return data;
+}
+const piField=(o,keys)=>{for(const k of keys){const v=o?.[k];if(v!=null&&typeof v!=='object'&&String(v).trim())return String(v)}return ''};
+function piCandidateLabel(c){
+  const name=piField(c,['name','card_name','title'])||'Unknown card';
+  const set=piField(c,['set_name','setName','expansion'])||(c.set&&typeof c.set==='object'?(c.set.name||''):'')||piField(c,['set'])||'';
+  const number=piField(c,['number','card_number','collector_number','local_id'])||'';
+  return `${name}${set?' · '+set:''}${number?' · #'+number:''}`;
+}
+function piPanel(c){
+  const id=c.id,match=S.piMatches[id],p=S.piPrices[id];
+  if(p){
+    const nm=p.ungraded?.by_condition?.near_mint,psa=p.graded?.find(x=>String(x.grader).toUpperCase()==='PSA'&&Number(x.grade)===10);
+    const stat=(label,x)=>`<div class="stat"><small>${label}</small><b>${piMoney(x?.median_usd)}</b><small>${x?.sales??'—'} sales · 90-day median</small><small>Latest sale: ${x?.newest_sale?.date||x?.newest_sale_date||'—'}${x?.newest_sale?.usd!=null?' · '+piMoney(x.newest_sale.usd):''}</small></div>`;
+    return `<div id="piPanel"><h3>PokeInvest market prices</h3><div class="stats">${stat('Ungraded · all conditions',p.ungraded)}${stat('Near Mint',nm)}${stat('PSA 10',psa)}</div><p><small>Prices converted from USD to GBP using Binder's exchange rate. 90-day median sales data. <a href="https://pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a>. Last sale dates reflect the latest recorded sale.</small></p><button type="button" id="piRefresh" data-pi-refresh="${esc(id)}">Refresh PokeInvest prices</button></div>`;
+  }
+  if(match)return `<div id="piPanel"><p>Matched PokeInvest card: <b>${esc(match.label)}</b></p><button type="button" class="pri" data-pi-load="${esc(id)}">Load PokeInvest prices</button></div>`;
+  return `<div id="piPanel"><h3>PokeInvest market prices</h3><p><small>Only looks up prices when you choose to, so it won't use your monthly API allowance in the background.</small></p><button type="button" class="pri" data-pi-search="${esc(id)}">Find this card on PokeInvest</button></div>`;
+}
+async function findPiCard(id){
+  const c=S.owned[id]||S.lib[id];if(!c)return;
+  const panel=$('#piPanel');if(panel)panel.innerHTML='<p>Searching PokeInvest…</p>';
+  try{
+    const q=encodeURIComponent(`${c.name} ${c.setName} ${c.number}`),data=await piRequest('/search?q='+q),cards=Array.isArray(data.cards)?data.cards:[];
+    if(!cards.length){if(panel)panel.innerHTML='<p>No PokeInvest matches found. Try again with a more specific card search.</p>';return}
+    const candidates=cards.map(x=>{const id=piField(x,['id','card_id','pokeinvest_id']);return{id,label:piCandidateLabel(x)}}).filter(x=>x.id);
+    S.piCandidates??={};S.piCandidates[id]=candidates;
+    if(panel)panel.innerHTML=`<p>Choose the exact printing. Check the set and card number before loading prices.</p>${candidates.map((x,i)=>`<div class="hit"><div style="flex:1"><b>${esc(x.label)}</b><br><small>PokeInvest ID: ${esc(x.id)}</small></div><button type="button" class="pri" data-pi-choice="${i}" data-pi-card="${esc(id)}">Select</button></div>`).join('')}`;
+  }catch(e){if(panel)panel.innerHTML=`<p>Could not search PokeInvest: ${esc(e.message)}</p><button type="button" data-pi-search="${esc(id)}">Try again</button>`}
+}
+async function loadPiPrice(id,piId,refresh=false){
+  const panel=$('#piPanel');if(panel)panel.innerHTML='<p>Loading PokeInvest prices…</p>';
+  try{
+    const data=await piRequest('/price?card='+encodeURIComponent(piId));
+    S.piMatches[id]={id:piId,label:S.piMatches[id]?.label||piId};S.piPrices[id]=data;
+    localStorage['pi_match_'+id]=JSON.stringify(S.piMatches[id]);
+    localStorage['pi_price_'+id]=JSON.stringify({t:Date.now(),data});
+    if(panel)panel.outerHTML=piPanel(S.owned[id]||S.lib[id]);
+  }catch(e){if(panel)panel.innerHTML=`<p>Could not load PokeInvest prices: ${esc(e.message)}</p><button type="button" data-pi-load="${esc(id)}">Try again</button>`}
+}
+function restorePiCache(id){
+  if(S.piMatches[id]||S.piPrices[id])return;
+  try{const m=JSON.parse(localStorage['pi_match_'+id]||'null'),p=JSON.parse(localStorage['pi_price_'+id]||'null');if(m)S.piMatches[id]=m;if(p?.data&&Date.now()-p.t<864e5)S.piPrices[id]=p.data}catch(e){}
+}
 function priceOf(c){
   const {EUR:e,USD:u}=S.fx,cm=c.pricing?.cardmarket,tp=c.pricing?.tcgplayer,vs=[],pct=(a,b)=>a>0&&b>0?num((a-b)/b*100):null;let src='';
   if(e&&cm){
@@ -290,11 +342,12 @@ async function loadSet(id){
 
 /* ===== CARD DETAIL ===== */
 function openCard(id){
-  const c=S.owned[id]||S.lib[id],o=S.owned[id]||{},p=c.price;
+  const c=S.owned[id]||S.lib[id],o=S.owned[id]||{},p=c.price;restorePiCache(id);
   $('#dlg').innerHTML=`<form method="dialog" class="dl"><img src="${esc(c.big||c.img||PH)}" alt="${esc(c.name)}" onerror="imgErr(this)"><div>
   <h2>${esc(c.name)}</h2><div>${esc(c.setName)} · #${esc(c.number)} · ${esc(c.rarity)}</div>
   <p><span class="price">Market ${money(p)}</span>${p?`<br><small>Low ${p.low?gbp(p.low):'—'} · Trend: 1d vs 7d avg ${pc(p.t7)} · 7d vs 30d avg ${pc(p.t30)}<br>Source: ${esc(p.src)} · fetched ${new Date(p.at).toLocaleString('en-GB')}<br>Raw (ungraded) price${p.upd?` · source updated ${new Date(p.upd).toLocaleDateString('en-GB')}`:''}.</small>`:''}</p>
   ${p?.vs?.length>1?`<label>Printing<select id="dv">${p.vs.map(v=>`<option value="${esc(v.n)}" ${v.n===(o.variant||p.var)?'selected':''}>${esc(v.n)} – ${gbp(v.market)}</option>`).join('')}</select></label>`:''}
+  ${piPanel(c)}
   <label>Quantity<input id="dq" type="number" min="0" value="${o.qty||1}"></label>
   <label>Condition<select id="dc">${['Mint','NM','LP','MP','HP','Damaged'].map(x=>`<option ${(o.cond||'NM')===x?'selected':''}>${x}</option>`).join('')}</select></label>
   <label>Purchase price (£ each)<input id="dp" type="number" step="0.01" min="0" value="${o.paid??''}"></label>
@@ -343,6 +396,10 @@ async function identify(blob){
 document.addEventListener('click',e=>{
   const v=e.target.closest('[data-v]');if(v){S.view=v.dataset.v;render();return}
   const f=e.target.closest('[data-flt]');if(f){S.filter=f.dataset.flt;keep();return}
+  const ps=e.target.closest('[data-pi-search]');if(ps){findPiCard(ps.dataset.piSearch);return}
+  const pc=e.target.closest('[data-pi-choice]');if(pc){const id=pc.dataset.piCard,choice=S.piCandidates?.[id]?.[+pc.dataset.piChoice];if(choice){S.piMatches[id]=choice;loadPiPrice(id,choice.id)}return}
+  const pl=e.target.closest('[data-pi-load]');if(pl){const id=pl.dataset.piLoad,match=S.piMatches[id];if(match)loadPiPrice(id,match.id);return}
+  const pr=e.target.closest('[data-pi-refresh]');if(pr){const id=pr.dataset.piRefresh,match=S.piMatches[id];if(match)loadPiPrice(id,match.id,true);return}
   const h=e.target.closest('.hit');if(h){if(e.target.closest('[data-add]')){adjust(h.dataset.id,1);toast('Added to your collection')}else if(e.target.closest('[data-view]'))openCard(h.dataset.id);return}
   const t=e.target.closest('.tile');if(t){const b=e.target.closest('button[data-d]');b?adjust(t.dataset.id,+b.dataset.d):openCard(t.dataset.id);return}
   if(e.target.id==='refresh')refreshPrices(true);
