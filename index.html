@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Binder – Pokémon TCG collection</title>
+<meta name="theme-color" content="#11121c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Binder">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/binder-180.png">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* ===== STYLES ===== */
+*{box-sizing:border-box}
+:root{--bg:#11121c;--panel:#1b1d2d;--line:#2d3048;--ink:#eceaf5;--mute:#9b9db8;--red:#e63946;--gold:#ffcb05;--own:#3ddc97;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 'Bricolage Grotesque',system-ui,sans-serif}
+header{display:flex;gap:16px;align-items:center;justify-content:space-between;padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5;flex-wrap:wrap}
+.brand{font-weight:800;font-size:22px;display:flex;align-items:center;gap:8px}
+.ball{width:16px;height:16px;border-radius:50%;border:2px solid #fff;background:linear-gradient(var(--red) 42%,#fff 42% 58%,#ddd 58%)}
+#q{flex:1;min-width:150px;max-width:420px}
+input,select,textarea,button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold)}
+button.pri{background:var(--red);border-color:var(--red);font-weight:600}
+#total{text-align:right;margin-left:auto}#total small{color:var(--mute);display:block;font-size:12px}#total b{font-size:28px;color:var(--gold);font-weight:800;line-height:1.1}
+nav{display:flex;gap:4px;padding:8px 20px;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav button{background:none;border:0;color:var(--mute);white-space:nowrap}nav button.on{background:var(--panel);color:var(--ink);box-shadow:inset 0 -2px var(--red)}
+main{padding:20px;max-width:1300px;margin:auto}
+h2{margin:0 0 12px;font-size:20px}h3{margin:22px 0 10px;font-size:16px;color:var(--mute);font-weight:600}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;align-items:center}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:14px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px;transition:transform .15s}
+.tile:hover{transform:translateY(-3px)}
+.tile img{width:100%;aspect-ratio:245/342;object-fit:contain;cursor:pointer;opacity:.38;filter:grayscale(1);transition:.2s}
+.tile.own{border-color:var(--own)}.tile.own img{opacity:1;filter:none}.tile.multi{box-shadow:0 0 0 2px var(--gold)}
+.meta{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:1px}.meta b{color:var(--ink);font-size:14px}
+.price{color:var(--gold);font-weight:600}
+.qty{display:flex;justify-content:space-between;align-items:center}.qty button{padding:2px 12px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}.stat small{color:var(--mute)}.stat b{display:block;font-size:22px}
+.up{color:var(--own)}.down{color:var(--red)}
+.row{display:grid;grid-template-columns:minmax(90px,200px) 1fr 80px;gap:10px;align-items:center;margin:6px 0;font-size:13px}
+.row i{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--red),var(--gold));width:var(--w);min-width:3px;transition:width .5s}.row u{background:var(--line);border-radius:5px;display:block;text-decoration:none}.row b{text-align:right}
+.list{display:flex;gap:12px;overflow-x:auto;padding-bottom:6px}.list .tile{min-width:150px;max-width:150px}
+.setHead{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.setHead img{max-height:56px;max-width:180px}
+.prog{height:12px;background:var(--line);border-radius:6px;overflow:hidden;margin:6px 0}.prog i{display:block;height:100%;background:var(--own);width:var(--w)}
+.seg button.on{background:var(--red);border-color:var(--red)}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:18px;max-width:760px;width:94vw}dialog::backdrop{background:#000a}
+.dl{display:grid;grid-template-columns:minmax(0,260px) 1fr;gap:18px}.dl img{width:100%;aspect-ratio:245/342;object-fit:contain}
+.dl label{display:block;font-size:12px;color:var(--mute);margin-top:8px}.dl input,.dl select,.dl textarea{width:100%}
+@media(max-width:600px){.dl{grid-template-columns:1fr}.dl img{max-width:220px;margin:auto}}
+#toast{position:fixed;bottom:16px;left:50%;transform:translate(-50%,80px);background:#000;border:1px solid var(--line);padding:10px 16px;border-radius:10px;transition:.25s;z-index:30}#toast.on{transform:translate(-50%,0)}
+.note{background:#2a2410;border:1px solid #5a4a10;border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:13px}
+.hit{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;align-items:center}.hit img{width:80px}
+.conf{font-weight:800;font-size:20px}
+video,#prev{max-width:min(100%,360px);border-radius:10px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#authGate{min-height:100svh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.auth-card{width:min(100%,420px);background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:26px;box-shadow:0 18px 60px #0005}
+.auth-brand{display:flex;align-items:center;gap:10px;font-size:26px;font-weight:800;margin-bottom:8px}
+.auth-card p{color:var(--mute);margin:0 0 20px}
+.auth-card label{display:block;font-size:13px;color:var(--mute);margin:14px 0 6px}
+.auth-card input{width:100%;padding:12px}
+.auth-card button{width:100%;margin-top:18px;padding:12px}
+#authError{color:#ff858c;min-height:1.4em;margin-top:12px;font-size:13px}
+#appShell[hidden],#authGate[hidden]{display:none!important}
+#signOut{font-size:13px;padding:7px 10px}
+@media(max-width:600px){.auth-card{padding:22px}}
+</style></head><body>
+<section id="authGate" aria-label="Binder sign in">
+  <form class="auth-card" id="loginForm">
+    <div class="auth-brand"><span class="ball"></span>Binder</div>
+    <p>Sign in to access your private Pokémon collection.</p>
+    <label for="loginEmail">Email address</label>
+    <input id="loginEmail" type="email" autocomplete="username" required>
+    <label for="loginPassword">Password</label>
+    <input id="loginPassword" type="password" autocomplete="current-password" required>
+    <button class="pri" id="loginButton" type="submit">Sign in</button>
+    <div id="authError" role="alert" aria-live="polite"></div>
+  </form>
+</section>
+<div id="appShell" hidden>
+<header>
+  <div class="brand"><span class="ball"></span>Binder</div>
+  <input id="q" type="search" placeholder="Search cards, sets, numbers, rarities…">
+  <div id="total"><small>TOTAL COLLECTION VALUE</small><b>£0.00</b><small id="upd"></small></div>
+  <button id="signOut" type="button" title="Sign out">Sign out</button>
+</header>
+<nav id="nav"></nav>
+<main id="main"></main>
+<dialog id="dlg"></dialog>
+<div id="toast"></div>
+</div><!-- /appShell -->
+
+<script type="module">
+// ===== FIREBASE CONFIGURATION – ADD YOUR DETAILS HERE =====
+const firebaseConfig = {
+  apiKey: "AIzaSyADUnGiSOxDk2hsYzdvAzAIdA-_XUTBDiw",
+  authDomain: "pokemon-cards-5419b.firebaseapp.com",
+  databaseURL: "https://pokemon-cards-5419b-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "pokemon-cards-5419b",
+  storageBucket: "pokemon-cards-5419b.firebasestorage.app",
+  messagingSenderId: "540112055591",
+  appId: "1:540112055591:web:068518eff50fc16069cd02"
+};
+// Card data + prices come from TCGdex (tcgdex.dev) – free, no API key needed.
+
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getDatabase,ref,set,remove,onValue} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut,setPersistence,browserLocalPersistence} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+/* ===== HELPERS ===== */
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const gbp=n=>'£'+n.toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});
+const money=p=>p&&p.market>0?gbp(p.market):'Price unavailable';
+const num=x=>Number.isFinite(x)?x:null;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),4000)};
+const S={owned:{},hist:{},sets:[],setCards:{},setMeta:{},busy:{},srSets:[],lib:{},fx:{},view:'dash',setId:null,filter:'all',sr:[],loading:false};
+const cloud=true;
+let db,auth,appStarted=false;
+
+/* ===== STORAGE (Realtime Database: /cards/{cardId}, /history/{date}; falls back to localStorage) ===== */
+async function persist(id){
+  try{
+    const o=S.owned[id];
+    if(cloud){const r=ref(db,'cards/'+id);o?await set(r,JSON.parse(JSON.stringify(o))):await remove(r)}
+    else localStorage.owned=JSON.stringify(S.owned);
+  }catch(e){toast('Could not save – '+e.message)}
+}
+async function snapHistory(){
+  const d=new Date().toISOString().slice(0,10),v=+tot().v.toFixed(2);
+  if(!Object.keys(S.owned).length||S.hist[d]===v)return;S.hist[d]=v;
+  try{cloud?await set(ref(db,'history/'+d),v):localStorage.hist=JSON.stringify(S.hist)}catch(e){}
+}
+
+/* ===== CARD + PRICE API (TCGdex: free, no key. Cardmarket trend price (EUR) preferred, TCGplayer market (USD) as fallback; converted to GBP) ===== */
+const API='https://api.tcgdex.net/v2/en';
+async function api(path){
+  let r;try{r=await fetch(API+path)}catch(e){throw new Error('Could not reach TCGdex – check your connection')}
+  if(!r.ok)throw new Error('TCGdex error '+r.status);return r.json();
+}
+async function pool(items,fn,n=6){let i=0;await Promise.all(Array.from({length:n},async()=>{while(i<items.length)await fn(items[i++])}))}
+async function loadFx(){
+  let c=null;try{c=JSON.parse(localStorage.fx||'null')}catch(e){}
+  if(c?.EUR&&c?.USD&&Date.now()-c.t<432e5){S.fx=c;return}
+  const get=async b=>{
+    for(const u of [`https://api.frankfurter.dev/v1/latest?base=${b}&symbols=GBP`,`https://api.frankfurter.app/latest?from=${b}&to=GBP`,`https://open.er-api.com/v6/latest/${b}`])
+      try{const j=await (await fetch(u)).json();if(j.rates?.GBP>0)return j.rates.GBP}catch(e){}
+    return null};
+  const [e,u]=await Promise.all([get('EUR'),get('USD')]);
+  if(e&&u){S.fx={EUR:e,USD:u,t:Date.now()};localStorage.fx=JSON.stringify(S.fx)}
+  else{S.fx=c?.EUR&&c?.USD?c:{};toast('Exchange rates unavailable – prices cannot be converted to GBP. Reload to retry.')}
+}
+const PH='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 245 342"><rect width="245" height="342" rx="14" fill="#2d3048"/><text x="122" y="175" fill="#9b9db8" font-size="18" text-anchor="middle" font-family="sans-serif">No image</text></svg>');
+window.imgErr=el=>{if(!el.dataset.t&&/\.webp$/.test(el.src)){el.dataset.t=1;el.src=el.src.replace(/\.webp$/,'.png')}else{el.onerror=null;el.src=PH}};
+const pc=x=>x==null?'—':(x>0?'+':'')+x.toFixed(1)+'%';
+/* A card can have several printings. "vs" keeps each printing's price; the chosen one fills market/low/trends. */
+const useVar=(p,n)=>{const v=p?.vs?.find(x=>x.n===n)||p?.vs?.[0];return v?{...p,...v,var:v.n}:p};
+function priceOf(c){
+  const {EUR:e,USD:u}=S.fx,cm=c.pricing?.cardmarket,tp=c.pricing?.tcgplayer,vs=[],pct=(a,b)=>a>0&&b>0?num((a-b)/b*100):null;let src='';
+  if(e&&cm){
+    if(cm.trend>0)vs.push({n:'Standard',market:num(cm.trend*e),low:num(cm.low*e),t7:pct(cm.avg1,cm.avg7),t30:pct(cm.avg7,cm.avg30)});
+    if(cm['trend-holo']>0)vs.push({n:'Holo / reverse holo',market:num(cm['trend-holo']*e),low:num(cm['low-holo']*e),t7:pct(cm['avg1-holo'],cm['avg7-holo']),t30:pct(cm['avg7-holo'],cm['avg30-holo'])});
+    if(vs.length>1&&c.variants&&!c.variants.normal)vs.reverse();
+    if(vs.length)src='Cardmarket trend price (EUR→GBP)';
+  }
+  if(!vs.length&&u&&tp){for(const [k,v] of Object.entries(tp))if(v&&typeof v==='object'&&v.marketPrice>0)vs.push({n:k,market:num(v.marketPrice*u),low:num(v.lowPrice*u),t7:null,t30:null});if(vs.length)src='TCGplayer market price (USD→GBP)'}
+  return vs.length?useVar({vs,src,at:Date.now(),upd:cm?.updated||tp?.updated||null}):null;
+}
+function slim(c){
+  const t=c.set||{},x={id:c.id,name:c.name,number:c.localId,setId:t.id,setName:t.name,total:t.cardCount?.official,rarity:c.rarity||'—',type:c.types?.[0]||c.category||'—',img:c.image?c.image+'/low.webp':'',big:c.image?c.image+'/high.webp':'',price:priceOf(c)};
+  S.lib[x.id]=x;return x;
+}
+/* "brief" cards come from list endpoints (no price/rarity yet); details are fetched afterwards, a few at a time */
+function brief(b){
+  const sid=b.id.slice(0,b.id.lastIndexOf('-')),t=S.sets.find(x=>x.id===sid)||{};
+  return S.lib[b.id]??={id:b.id,name:b.name,number:b.localId,setId:sid,setName:t.name||sid,total:t.official,rarity:'…',type:'…',img:b.image?b.image+'/low.webp':'',big:b.image?b.image+'/high.webp':'',price:null,brief:true};
+}
+async function detail(id){for(let i=0;i<3;i++){try{return slim(await api('/cards/'+encodeURIComponent(id)))}catch(e){await new Promise(r=>setTimeout(r,500*(i+1)))}}return null}
+async function fillBriefs(list,limit,still){
+  let n=0,bad=0;await pool(list.filter(c=>c.brief).slice(0,limit),async c=>{const d=await detail(c.id);if(d)list[list.indexOf(c)]=d;else{c.failed=true;bad++}if(++n%15===0&&still())keep()});
+  if(bad)toast(`${bad} cards could not be loaded from TCGdex – reload the page to retry`);
+}
+async function hydrate(id,quiet){
+  const d=await detail(id),o=S.owned[id];
+  if(d&&o){S.owned[id]={...d,qty:o.qty,cond:o.cond,added:o.added,paid:o.paid??null,date:o.date??null,notes:o.notes||'',variant:o.variant||null,price:d.price?useVar(d.price,o.variant):o.price};await persist(id);if(!quiet)keep()}
+}
+async function loadSets(){
+  const raw=await api('/sets'),ser={};
+  try{await pool(await api('/series'),async x=>{try{const d=await api('/series/'+encodeURIComponent(x.id));(d.sets||[]).forEach(t=>ser[t.id]=d.name)}catch(e){}})}catch(e){}
+  return raw.map(t=>({id:t.id,name:t.name,series:ser[t.id]||'Other sets',total:t.cardCount?.total||0,official:t.cardCount?.official||0,images:{logo:t.logo?t.logo+'.png':'',symbol:t.symbol?t.symbol+'.png':''}})).reverse(); // newest first
+}
+async function refreshPrices(manual){
+  const ids=Object.keys(S.owned);if(!ids.length)return;
+  try{await pool(ids,id=>hydrate(id,true));if(manual)toast('Prices refreshed')}
+  catch(e){toast('Price refresh failed: '+e.message)}
+  render();
+}
+
+/* ===== COLLECTION MATHS ===== */
+function tot(){
+  let v=0,n=0,u=0,best=null,cost=0,worth=0,at=0;
+  for(const o of Object.values(S.owned)){const q=o.qty||0,p=o.price?.market||0;n+=q;u++;v+=p*q;
+    if(p){at=Math.max(at,o.price.at||0);if(!best||p>best.price.market)best=o}
+    if(o.paid>0){cost+=o.paid*q;worth+=p*q}}
+  return{v,n,u,best,cost,worth,at};
+}
+const setTotal=id=>S.sets.find(s=>s.id===id)?.total||0,setIx=id=>S.sets.findIndex(s=>s.id===id);
+function bySet(){const m={};for(const o of Object.values(S.owned)){const g=m[o.setId]??={name:o.setName,id:o.setId,v:0,u:0};g.v+=(o.price?.market||0)*o.qty;g.u++}return Object.values(m)}
+async function adjust(id,d){
+  const base=S.owned[id]||{...S.lib[id],qty:0,cond:'NM',added:Date.now()},q=Math.max(0,base.qty+d);
+  if(q){S.owned[id]={...base,qty:q}}else delete S.owned[id];
+  keep(); // update the screen straight away; saving to Firebase continues in the background
+  await persist(id);
+  if(S.owned[id]?.brief)hydrate(id);
+}
+const keep=()=>{const y=scrollY;render();scrollTo(0,y)};
+
+/* ===== UI PIECES ===== */
+const tile=c=>{const o=S.owned[c.id],q=o?.qty||0,p=o?.price||c.price;
+  return `<article class="tile ${q?'own':''} ${q>1?'multi':''}" data-id="${esc(c.id)}"><img loading="lazy" src="${esc(c.img||PH)}" alt="${esc(c.name)}" onerror="imgErr(this)"><div class="meta"><b>${esc(c.name)}</b><span>${esc(c.setName)} · #${esc(c.number)}</span><span>${esc(c.rarity)} · ${esc(c.type)}</span><span class="price" title="${esc(p?.src||'')}">${c.brief&&!o?(c.failed?'Price unavailable':'Loading price…'):money(p)}</span></div><div class="qty"><button data-d="-1" aria-label="Remove one">−</button><span>${q?'Owned ×'+q:'Missing'}</span><button data-d="1" aria-label="Add one">+</button></div></article>`};
+const bar=(rows,fmt)=>{const mx=Math.max(...rows.map(r=>r.x),1e-9);return rows.map(r=>`<div class="row"><span>${esc(r.l)}</span><u><i style="--w:${r.x/mx*100}%"></i></u><b>${fmt(r.x)}</b></div>`).join('')||'<p>Nothing yet.</p>'};
+const empty='<p>Your binder is empty. Open <b>Browse Sets</b> or <b>Scan a Card</b> and add your first card.</p>';
+
+/* ===== VIEWS ===== */
+const views={
+dash(){const t=tot(),pl=t.worth-t.cost,top=Object.values(S.owned).sort((a,b)=>(b.price?.market||0)-(a.price?.market||0)).slice(0,6),rec=Object.values(S.owned).sort((a,b)=>b.added-a.added).slice(0,6),lib=S.sets.reduce((a,s)=>a+s.total,0);
+  return `<h2>Dashboard</h2><div class="stats">
+  <div class="stat"><small>Unique cards</small><b>${t.u}</b></div><div class="stat"><small>Physical cards</small><b>${t.n}</b></div>
+  <div class="stat"><small>Average card value</small><b>${t.n?gbp(t.v/t.n):'—'}</b></div>
+  <div class="stat"><small>Most valuable</small><b>${t.best?gbp(t.best.price.market):'—'}</b><small>${esc(t.best?.name||'')}</small></div>
+  <div class="stat"><small>Library collected</small><b>${lib?(t.u/lib*100).toFixed(1):0}%</b><small>${t.u} of ${lib.toLocaleString()} cards</small></div>
+  <div class="stat"><small>Profit / loss (cards with a purchase price)</small><b class="${pl>=0?'up':'down'}">${t.cost?(pl>=0?'+':'')+gbp(pl)+' ('+(pl/t.cost*100).toFixed(1)+'%)':'—'}</b><small>Paid ${gbp(t.cost)}</small></div></div>
+  <h3>Most valuable cards</h3><div class="list">${top.map(tile).join('')||empty}</div>
+  <h3>Recently added</h3><div class="list">${rec.map(tile).join('')||'—'}</div>`},
+coll(){const F=S.cf||(S.cf={q:'',set:'',rar:'',type:'',cond:'',sort:'val'}),L=Object.values(S.owned),opt=(k,l)=>`<select data-f="${k}"><option value="">${l}</option>${[...new Set(L.map(o=>k==='set'?o.setId+'|'+o.setName:k==='cond'?o.cond:o[k==='rar'?'rarity':'type']))].sort().map(v=>{const[a,b]=String(v).split('|');return `<option value="${esc(a)}" ${F[k]===a?'selected':''}>${esc(b||a)}</option>`}).join('')}</select>`;
+  let r=L.filter(o=>(!F.q||o.name.toLowerCase().includes(F.q.toLowerCase()))&&(!F.set||o.setId===F.set)&&(!F.rar||o.rarity===F.rar)&&(!F.type||o.type===F.type)&&(!F.cond||o.cond===F.cond));
+  const s={val:(a,b)=>(b.price?.market||0)-(a.price?.market||0),low:(a,b)=>(a.price?.market||0)-(b.price?.market||0),az:(a,b)=>a.name.localeCompare(b.name),rel:(a,b)=>setIx(a.setId)-setIx(b.setId),no:(a,b)=>parseInt(a.number)-parseInt(b.number)};
+  r.sort(s[F.sort]);
+  return `<h2>My Collection</h2><div class="bar"><input data-f="q" placeholder="Pokémon name" value="${esc(F.q)}">${opt('set','All sets')}${opt('rar','Any rarity')}${opt('type','Any type')}${opt('cond','Any condition')}<select data-f="sort">${[['val','Highest value'],['low','Lowest value'],['az','Alphabetical'],['rel','Set release date'],['no','Card number']].map(([k,l])=>`<option value="${k}" ${F.sort===k?'selected':''}>${l}</option>`).join('')}</select></div><p>${r.length} cards shown</p><div class="grid">${r.map(tile).join('')||empty}</div>`},
+sets(){
+  if(!S.sets.length)return '<p>Set library could not be loaded. Check your connection or API key in Settings.</p>';
+  const groups={};S.sets.forEach(s=>(groups[s.series]??=[]).push(s));
+  const sel=`<select id="setSel"><option value="">Choose a set…</option>${Object.entries(groups).map(([g,a])=>`<optgroup label="${esc(g)}">${a.map(s=>`<option value="${s.id}" ${S.setId===s.id?'selected':''}>${esc(s.name)} (${s.total} cards)</option>`).join('')}</optgroup>`).join('')}</select>`;
+  const flt=`<select id="fltSel" aria-label="Show cards">${[['all','Show all cards'],['own','Owned cards only'],['miss','Missing cards only']].map(([k,l])=>`<option value="${k}" ${S.filter===k?'selected':''}>${l}</option>`).join('')}</select>`,tb=`<div class="bar">${sel}${flt}</div>`;
+  const s=S.sets.find(x=>x.id===S.setId);if(!s)return `<h2>Browse Sets</h2>${tb}<p>${S.sets.length} English sets available.</p>`;
+  const cards=S.setCards[s.id];if(!cards){loadSet(s.id);return `<h2>Browse Sets</h2>${tb}<p>Loading ${esc(s.name)}…</p>`}
+  const own=cards.filter(c=>S.owned[c.id]).length,pct=s.total?own/s.total*100:0,sh=cards.filter(c=>S.filter==='all'||(S.filter==='own')===!!S.owned[c.id]);
+  return `<h2>Browse Sets</h2>${tb}<div class="setHead">${s.images.logo?`<img src="${esc(s.images.logo)}" alt="" onerror="this.remove()">`:''}${s.images.symbol?`<img src="${esc(s.images.symbol)}" style="max-height:32px" alt="" onerror="this.remove()">`:''}<div><b>${esc(s.name)}</b> · ${esc(s.series)}<br><small>${S.setMeta[s.id]?.releaseDate?'Released '+esc(S.setMeta[s.id].releaseDate)+' · ':''}${s.total} cards</small></div></div>
+  <b>Collection progress: ${pct.toFixed(0)}%</b> — ${own} / ${s.total} cards collected<div class="prog"><i style="--w:${pct}%"></i></div>
+  <small>Green outline = owned · gold ring = duplicates · faded = missing</small><div class="grid">${sh.map(tile).join('')}</div>`},
+scan(){return `<h2>Scan a Card</h2><div class="bar"><button class="pri" id="camBtn">Use camera</button><label><input type="file" id="file" accept="image/*" capture="environment" hidden><button onclick="this.previousElementSibling.click()">Upload / take photo</button></label></div>
+  <video id="vid" playsinline hidden></video><button id="snap" class="pri" hidden>Capture</button><img id="prev" alt="" hidden><p id="scanMsg">Hold the card flat, well lit, with the name and number (e.g. 025/165) visible.</p><div id="hits"></div>`},
+stats(){const t=tot(),bs=bySet(),h=Object.entries(S.hist).sort(),mx=Math.max(...h.map(x=>x[1]),1),mn=Math.min(...h.map(x=>x[1]),mx);
+  const pts=h.map(([,v],i)=>`${h.length>1?i/(h.length-1)*300:150},${70-(mx>mn?(v-mn)/(mx-mn)*60:30)}`).join(' ');
+  return `<h2>Collection Statistics</h2><h3>Total value over time</h3>${h.length>1?`<svg viewBox="0 0 300 80" width="100%" style="max-width:600px"><polyline points="${pts}" fill="none" stroke="#ffcb05" stroke-width="2"/></svg><small>${h[0][0]} → ${h.at(-1)[0]}</small>`:'<p>History builds up daily as you open the app.</p>'}
+  <h3>Value by set</h3>${bar(bs.map(s=>({l:s.name,x:s.v})).sort((a,b)=>b.x-a.x),gbp)}
+  <h3>Completion by set</h3>${bar(bs.map(s=>({l:s.name,x:setTotal(s.id)?s.u/setTotal(s.id)*100:0})).sort((a,b)=>b.x-a.x),x=>x.toFixed(0)+'%')}`},
+search(){return `<h2>Search results</h2>${S.srSets.length?`<div class="bar">${S.srSets.map(t=>`<button data-setgo="${esc(t.id)}">Open set: ${esc(t.name)}</button>`).join('')}</div>`:''}<div class="grid">${S.sr.map(tile).join('')||'<p>No matching cards.</p>'}</div>`},
+settings(){return `<h2>Settings</h2><p>Storage: <b>${cloud?'Firebase Realtime Database (synced)':'This browser only – add Firebase config to sync'}</b></p>
+  <p>Card data and prices come from TCGdex – free, no API key needed.</p>
+  <p>Prices last updated: ${tot().at?new Date(tot().at).toLocaleString('en-GB'):'never'}. Auto-refresh runs when prices are over 24 hours old.</p>
+  <div class="bar"><button class="pri" id="refresh">Refresh prices now</button></div>
+  <p><small>Prices are raw (ungraded) market prices from TCGdex (Cardmarket trend price in EUR where available, otherwise TCGplayer in USD), converted to GBP with daily ECB rates. Prices update about daily at the source. They are estimates and may lag the live market.</small></p>`}
+};
+const NAV=[['dash','Dashboard'],['coll','My Collection'],['sets','Browse Sets'],['scan','Scan a Card'],['stats','Statistics'],['settings','Settings']];
+function render(){
+  const t=tot();$('#total b').textContent=gbp(t.v);$('#upd').textContent=t.at?'Updated '+new Date(t.at).toLocaleString('en-GB',{dateStyle:'short',timeStyle:'short'}):'No price data yet';
+  $('#nav').innerHTML=NAV.map(([k,l])=>`<button data-v="${k}" class="${S.view===k?'on':''}">${l}</button>`).join('');
+  $('#main').innerHTML=(cloud?'':'<div class="note">Running in local mode – add your Firebase config at the top of the script to sync across devices.</div>')+views[S.view]();
+  if(S.view==='scan')wireScan();
+  clearTimeout(snapHistory.t);snapHistory.t=setTimeout(snapHistory,3000);
+}
+async function loadSet(id){
+  if(S.busy[id])return;S.busy[id]=1;
+  try{
+    const set=await api('/sets/'+encodeURIComponent(id));
+    S.setMeta[id]={releaseDate:set.releaseDate};
+    let cache={};try{const c=JSON.parse(localStorage['set2_'+id]||'null');if(c&&Date.now()-c.t<216e5)cache=c.cards}catch(e){}
+    const cards=(set.cards||[]).map(b=>cache[b.id]?(S.lib[b.id]=cache[b.id]):brief(b));
+    S.setCards[id]=cards;render();
+    for(const c of cards){const o=S.owned[c.id];if(o&&c.price&&c.price.at>(o.price?.at||0)){o.price=useVar(c.price,o.variant);persist(c.id)}}
+    await fillBriefs(cards,9999,()=>S.setId===id);
+    for(const c of cards){const o=S.owned[c.id];if(o&&!c.brief&&c.price){o.price=useVar(c.price,o.variant);persist(c.id)}}
+    try{if(S.fx.USD&&S.fx.EUR)localStorage['set2_'+id]=JSON.stringify({t:Date.now(),cards:Object.fromEntries(cards.filter(c=>!c.brief).map(c=>[c.id,c]))})}catch(e){}
+    keep();
+  }catch(e){toast('Could not load set: '+e.message);S.setCards[id]=[];render()}
+  finally{S.busy[id]=0}
+}
+
+/* ===== CARD DETAIL ===== */
+function openCard(id){
+  const c=S.owned[id]||S.lib[id],o=S.owned[id]||{},p=c.price;
+  $('#dlg').innerHTML=`<form method="dialog" class="dl"><img src="${esc(c.big||c.img||PH)}" alt="${esc(c.name)}" onerror="imgErr(this)"><div>
+  <h2>${esc(c.name)}</h2><div>${esc(c.setName)} · #${esc(c.number)} · ${esc(c.rarity)}</div>
+  <p><span class="price">Market ${money(p)}</span>${p?`<br><small>Low ${p.low?gbp(p.low):'—'} · Trend: 1d vs 7d avg ${pc(p.t7)} · 7d vs 30d avg ${pc(p.t30)}<br>Source: ${esc(p.src)} · fetched ${new Date(p.at).toLocaleString('en-GB')}<br>Raw (ungraded) price${p.upd?` · source updated ${new Date(p.upd).toLocaleDateString('en-GB')}`:''}.</small>`:''}</p>
+  ${p?.vs?.length>1?`<label>Printing<select id="dv">${p.vs.map(v=>`<option value="${esc(v.n)}" ${v.n===(o.variant||p.var)?'selected':''}>${esc(v.n)} – ${gbp(v.market)}</option>`).join('')}</select></label>`:''}
+  <label>Quantity<input id="dq" type="number" min="0" value="${o.qty||1}"></label>
+  <label>Condition<select id="dc">${['Mint','NM','LP','MP','HP','Damaged'].map(x=>`<option ${(o.cond||'NM')===x?'selected':''}>${x}</option>`).join('')}</select></label>
+  <label>Purchase price (£ each)<input id="dp" type="number" step="0.01" min="0" value="${o.paid??''}"></label>
+  <label>Purchase date<input id="dd" type="date" value="${esc(o.date||'')}"></label>
+  <label>Notes<textarea id="dn" rows="2">${esc(o.notes||'')}</textarea></label>
+  <div class="bar" style="margin-top:12px"><button class="pri" value="save">Save to collection</button>${S.owned[id]?'<button value="rm">Remove</button>':''}<button value="x">Close</button></div></div></form>`;
+  const d=$('#dlg');d.showModal();
+  d.onclose=async()=>{
+    if(d.returnValue==='rm'){delete S.owned[id]}
+    else if(d.returnValue==='save'){const q=+$('#dq',d).value;if(!q)delete S.owned[id];else S.owned[id]={...c,added:o.added||Date.now(),qty:q,cond:$('#dc',d).value,paid:$('#dp',d).value===''?null:+$('#dp',d).value,date:$('#dd',d).value||null,notes:$('#dn',d).value,variant:$('#dv',d)?.value||null,price:useVar(c.price,$('#dv',d)?.value)}}
+    else return;
+    d.returnValue='';keep();await persist(id);
+  };
+}
+
+/* ===== SCANNER (scanner.js section): OCR with Tesseract.js, then scored matching against the card database ===== */
+let stream;
+function wireScan(){
+  $('#file').onchange=e=>e.target.files[0]&&identify(e.target.files[0]);
+  $('#camBtn').onclick=async()=>{try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});const v=$('#vid');v.srcObject=stream;v.hidden=false;v.play();$('#snap').hidden=false}catch(e){toast('Camera unavailable: '+e.message)}};
+  $('#snap').onclick=()=>{const v=$('#vid'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);stream.getTracks().forEach(t=>t.stop());v.hidden=true;$('#snap').hidden=true;c.toBlob(identify,'image/jpeg',.92)};
+}
+const loadScript=src=>new Promise((res,rej)=>{if(window.Tesseract)return res();const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=rej;document.head.append(s)});
+async function identify(blob){
+  const msg=$('#scanMsg'),hits=$('#hits'),pv=$('#prev');pv.src=URL.createObjectURL(blob);pv.hidden=false;hits.innerHTML='';
+  try{
+    msg.textContent='Reading card text…';await loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js');
+    const text=(await Tesseract.recognize(blob,'eng')).data.text,low=text.toLowerCase();
+    const n=text.match(/\b(\d{1,3})\s*\/\s*(\d{2,3})\b/),stop=/^(basic|stage|hp|trainer|pokemon|pokémon|evolves|from|illus|energy|item|supporter|weakness|resistance|retreat)$/i;
+    const words=[...new Set(text.split('\n').filter(Boolean).slice(0,8).join(' ').match(/[A-Za-zÀ-ÿ'’-]{3,}/g)||[])].filter(w=>!stop.test(w)).sort((a,b)=>b.length-a.length).slice(0,3);
+    msg.textContent='Matching against the card database…';
+    const found={};
+    for(const w of words){const r=await api(`/cards?name=${encodeURIComponent(w)}&pagination:page=1&pagination:itemsPerPage=100`).catch(()=>[]);r.forEach(x=>found[x.id]??=brief(x))}
+    const sc=Object.values(found).map(c=>{
+      const w=c.name.toLowerCase().split(/\s+/),ratio=w.filter(x=>low.includes(x)).length/w.length;
+      const nm=n&&String(c.number).replace(/^0+/,'')===String(+n[1]),tm=n&&c.total==+n[2];
+      return{c,conf:Math.min(99,Math.round(100*(ratio*.5+(nm?.3:0)+(tm?.2:0))))}}).sort((a,b)=>b.conf-a.conf).slice(0,5);
+    await Promise.all(sc.map(async x=>{if(x.c.brief){const d=await detail(x.c.id);if(d)x.c=d}}));
+    if(!sc.length){msg.textContent='No match found. Try a sharper, better-lit photo, or use the search bar to pick the card manually.';return}
+    msg.textContent=sc[0].conf>=60?'Best matches:':'Not confident – please pick the correct card below, or search manually.';
+    hits.innerHTML=sc.map(({c,conf})=>`<div class="hit" data-id="${esc(c.id)}"><img src="${esc(c.img||PH)}" alt="" onerror="imgErr(this)"><div style="flex:1"><b>${esc(c.name)}</b><br>${esc(c.setName)} · #${esc(c.number)} · ${esc(c.rarity)}<br><span class="price">${money(c.price)}</span></div><div><div class="conf">${conf}%</div><button class="pri" data-add>Add to My Collection</button><br><button data-view>View Card Details</button></div></div>`).join('');
+  }catch(e){msg.textContent='Scan failed: '+e.message}
+}
+
+/* ===== EVENTS ===== */
+document.addEventListener('click',e=>{
+  const v=e.target.closest('[data-v]');if(v){S.view=v.dataset.v;render();return}
+  const f=e.target.closest('[data-flt]');if(f){S.filter=f.dataset.flt;keep();return}
+  const h=e.target.closest('.hit');if(h){if(e.target.closest('[data-add]')){adjust(h.dataset.id,1);toast('Added to your collection')}else if(e.target.closest('[data-view]'))openCard(h.dataset.id);return}
+  const t=e.target.closest('.tile');if(t){const b=e.target.closest('button[data-d]');b?adjust(t.dataset.id,+b.dataset.d):openCard(t.dataset.id);return}
+  if(e.target.id==='refresh')refreshPrices(true);
+  const g=e.target.closest('[data-setgo]');if(g){S.setId=g.dataset.setgo;S.view='sets';render();scrollTo(0,0)}
+});
+document.addEventListener('change',e=>{
+  if(e.target.id==='setSel'){S.setId=e.target.value||null;render()}
+  if(e.target.id==='fltSel'){S.filter=e.target.value;keep()}
+  if(e.target.dataset.f){S.cf[e.target.dataset.f]=e.target.value;keep()}
+});
+$('#main').addEventListener('input',e=>{if(e.target.dataset.f==='q'){S.cf.q=e.target.value;clearTimeout(S.t);S.t=setTimeout(()=>{keep();const i=$('[data-f=q]');i.focus();i.setSelectionRange(99,99)},250)}});
+$('#q').addEventListener('keydown',async e=>{
+  if(e.key!=='Enter')return;const t=e.target.value.trim();if(!t)return;
+  S.view='search';S.sr=[];S.srSets=[];$('#main').innerHTML='<p>Searching…</p>';
+  try{
+    const lt=t.toLowerCase(),pg='&pagination:page=1&pagination:itemsPerPage=60',q=encodeURIComponent(t);
+    S.srSets=S.sets.filter(x=>x.name.toLowerCase().includes(lt)||x.id.toLowerCase()===lt).slice(0,8);
+    const reqs=/^\d+(\/\d+)?$/.test(t)?[`/cards?localId=eq:${parseInt(t)}${pg}`]:[`/cards?name=${q}${pg}`,`/cards?rarity=${q}${pg}`];
+    const seen={};(await Promise.allSettled(reqs.map(api))).forEach(r=>r.status==='fulfilled'&&r.value.forEach(b=>seen[b.id]??=brief(b)));
+    S.sr=Object.values(seen).slice(0,60);render();
+    await fillBriefs(S.sr,36,()=>S.view==='search');if(S.view==='search')keep();
+  }catch(er){toast('Search failed: '+er.message);render()}
+});
+
+/* ===== AUTHENTICATED START-UP ===== */
+async function ready(){
+  render();
+  const ids=Object.values(S.owned);if(ids.some(o=>!o.price||Date.now()-(o.price.at||0)>864e5))refreshPrices();
+  setInterval(()=>Object.values(S.owned).some(o=>Date.now()-(o.price?.at||0)>864e5)&&refreshPrices(),36e5);
+}
+async function startAuthenticatedApp(){
+  if(appStarted)return;appStarted=true;
+  $('#authGate').hidden=true;$('#appShell').hidden=false;
+  try{
+    db=getDatabase(firebaseApp);
+    await loadFx();
+    try{S.sets=await loadSets()}catch(e){toast('Could not load set library: '+e.message)}
+    render();
+    let first=true;
+    const connectionTimer=setTimeout(()=>first&&toast('Still connecting to Firebase – check your connection and database rules'),8000);
+    onValue(ref(db,'history'),x=>{S.hist=x.val()||{}},err=>toast('History sync error: '+err.message));
+    onValue(ref(db,'cards'),x=>{
+      S.owned=x.val()||{};
+      if(first){first=false;clearTimeout(connectionTimer);ready()}else render();
+    },err=>{
+      toast('Sync error: '+err.message);
+      if(first){first=false;clearTimeout(connectionTimer);ready()}
+    });
+  }catch(e){toast('Firebase unavailable: '+e.message)}
+}
+
+const firebaseApp=initializeApp(firebaseConfig);
+auth=getAuth(firebaseApp);
+const loginForm=$('#loginForm');
+loginForm.addEventListener('submit',async e=>{
+  e.preventDefault();
+  const button=$('#loginButton'),error=$('#authError');
+  button.disabled=true;button.textContent='Signing in…';error.textContent='';
+  try{
+    await signInWithEmailAndPassword(auth,$('#loginEmail').value.trim(),$('#loginPassword').value);
+  }catch(err){
+    const messages={
+      'auth/invalid-credential':'Email or password is incorrect.',
+      'auth/invalid-email':'Please enter a valid email address.',
+      'auth/user-disabled':'This account has been disabled.',
+      'auth/too-many-requests':'Too many attempts. Please wait and try again.',
+      'auth/network-request-failed':'Network error. Check your internet connection.'
+    };
+    error.textContent=messages[err.code]||('Sign-in failed: '+err.message);
+  }finally{button.disabled=false;button.textContent='Sign in'}
+});
+$('#signOut').addEventListener('click',async()=>{
+  try{await signOut(auth);location.reload()}catch(e){toast('Could not sign out: '+e.message)}
+});
+(async()=>{
+  try{await setPersistence(auth,browserLocalPersistence)}catch(e){console.warn('Could not set persistent sign-in:',e)}
+  onAuthStateChanged(auth,user=>{
+    if(user){
+      if(user.uid!=="U23ztmDJlYMLS09VqkERfxpECtQ2"){
+        $('#authError').textContent='This account is not authorised to access Binder.';
+        signOut(auth);return;
+      }
+      startAuthenticatedApp();
+    }else{
+      appStarted=false;$('#appShell').hidden=true;$('#authGate').hidden=false;
+    }
+  });
+})();
+</script></body></html>
