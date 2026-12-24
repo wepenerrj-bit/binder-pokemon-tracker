@@ -52,6 +52,7 @@ dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);bor
 .hit{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin:8px 0;align-items:center}.hit img{width:80px}
 .conf{font-weight:800;font-size:20px}
 video,#prev{max-width:min(100%,360px);border-radius:10px}
+#snap{display:block;margin:12px 0 12px auto;min-width:120px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 
 #authGate{min-height:100svh;display:grid;place-items:center;padding:24px;background:var(--bg)}
@@ -389,14 +390,19 @@ async function identify(blob){
     for(let i=0;i<variants.length;i++){msg.textContent=`Reading card text (${i+1}/${variants.length})…`;try{const r=await Tesseract.recognize(variants[i],'eng',{tessedit_pageseg_mode:i===0?11:6});texts.push(r.data.text||'')}catch(e){}}
     const text=texts.join('\n'),low=text.toLowerCase(),n=cardNumber(text);
     const stop=/^(basic|stage|hp|trainer|pokemon|pokémon|evolves|from|illus|energy|item|supporter|weakness|resistance|retreat|ability|rule|attack|damage|switch|draw|search|your|this|that|with|the|and|for)$/i;
-    const words=[...new Set((text.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{2,}/g)||[]).map(x=>x.trim()))].filter(w=>!stop.test(w)&&!/^\d+$/.test(w)).sort((a,b)=>b.length-a.length).slice(0,10);
+    const words=[...new Set((text.match(/[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’-]{2,}/g)||[]).map(x=>x.trim()))].filter(w=>!stop.test(w)&&!/^[0-9]+$/.test(w)).sort((a,b)=>b.length-a.length).slice(0,12);
+    // Search readable name-like lines from the top crop as phrases as well as individual OCR words.
+    const phrases=(texts[2]||'').split(/\n+/).map(x=>x.replace(/[^A-Za-zÀ-ÿ'’ -]/g,' ').replace(/\s+/g,' ').trim()).filter(x=>{const a=x.split(/\s+/);return x.length>=3&&x.length<=42&&a.length<=4&&!a.every(w=>stop.test(w))});
+    const queries=[...new Set([...phrases.slice(0,5),...words])].slice(0,16);
     msg.textContent='Searching Pokémon cards…';const found={};
-    for(const w of words){const r=await api(`/cards?name=${encodeURIComponent(w)}&pagination:page=1&pagination:itemsPerPage=100`).catch(()=>[]);if(Array.isArray(r))r.forEach(x=>found[x.id]??=brief(x))}
+    for(const q of queries){const r=await api(`/cards?name=${encodeURIComponent(q)}&pagination:page=1&pagination:itemsPerPage=100`).catch(()=>[]);if(Array.isArray(r))r.forEach(x=>found[x.id]??=brief(x))}
+    // Search by collector number too, so an imperfect name read does not hide the correct printing.
+    if(n){const r=await api(`/cards?localId=${encodeURIComponent(n.number)}&pagination:page=1&pagination:itemsPerPage=250`).catch(()=>[]);if(Array.isArray(r))r.forEach(x=>found[x.id]??=brief(x))}
     const tokens=low.match(/[a-z0-9]+/g)||[];
-    const sc=Object.values(found).map(c=>{const nameTokens=c.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);const matched=nameTokens.filter(x=>tokens.includes(x)).length;const nameScore=nameTokens.length?matched/nameTokens.length:0;const numMatch=n&&String(c.number).replace(/^0+/,'')===n.number;const totalMatch=n&&Number(c.total)===n.total;const numberText=(text.match(/\b\d{1,3}\s*[\/|\\]\s*\d{2,3}\b/)||[])[0];const numberScore=numMatch?(totalMatch?1:.65):0;const conf=Math.min(99,Math.round(100*(nameScore*.72+numberScore*.28)));return{c,conf,numMatch:!!numMatch,totalMatch:!!totalMatch}}).sort((a,b)=>b.conf-a.conf).slice(0,8);
+    const sc=Object.values(found).map(c=>{const nameTokens=c.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);const matched=nameTokens.filter(x=>tokens.includes(x)).length;const nameScore=nameTokens.length?matched/nameTokens.length:0;const numMatch=n&&String(c.number).replace(/^0+/,'')===n.number;const totalMatch=n&&Number(c.total)===n.total;const numberScore=numMatch?(totalMatch?1:.65):0;const phraseMatch=phrases.some(p=>c.name.toLowerCase()===p.toLowerCase());const conf=Math.min(99,Math.round(100*(nameScore*.68+numberScore*.27+(phraseMatch?.05:0))));return{c,conf,numMatch:!!numMatch,totalMatch:!!totalMatch}}).sort((a,b)=>(Number(b.numMatch&&b.totalMatch)-Number(a.numMatch&&a.totalMatch))||(Number(b.numMatch)-Number(a.numMatch))||b.conf-a.conf).slice(0,20);
     await Promise.all(sc.map(async x=>{if(x.c.brief){const d=await detail(x.c.id);if(d)x.c=d}}));
     if(!sc.length){msg.textContent='Could not identify a likely match. Try a straight-on photo with the full card visible, or search manually below.';return}
-    msg.textContent=n?'Possible matches (check the set and collector number):':'Possible matches (collector number was not clear – check carefully):';
+    msg.textContent=n?'Possible matches — check the set and collector number:':'Possible matches — collector number unclear, so check carefully:';
     hits.innerHTML=sc.map(({c,conf,numMatch,totalMatch})=>`<div class="hit" data-id="${esc(c.id)}"><img src="${esc(c.img||PH)}" alt="" onerror="imgErr(this)"><div style="flex:1"><b>${esc(c.name)}</b><br>${esc(c.setName)} · #${esc(c.number)}${c.total?'/'+esc(c.total):''} · ${esc(c.rarity)}<br><span class="price">${money(c.price)}</span><br><small>${numMatch?'Collector number matches'+(totalMatch?' and set total matches':''):'Check collector number carefully'}</small></div><div><div class="conf">${conf}%</div><button class="pri" data-add>Add to My Collection</button><br><button data-view>View Card Details</button></div></div>`).join('');
   }catch(e){msg.textContent='Scan failed: '+e.message}
 }
